@@ -17,3 +17,6 @@ button:hover{background:#ff35b83b}#start-screen small{margin-top:24px;color:#999
 #connect-joycon{padding:10px 20px;font-size:11px;letter-spacing:.06em}
 #connect-joycon:disabled{opacity:.55;cursor:wait}
 #controller-status{color:#ff8bd4;font-size:11px;min-height:1.4em;line-height:1.4}
+
+#controller-debug{position:absolute;top:22px;right:22px;max-width:min(42vw,420px);padding:9px 11px;background:#09090dcc;border:1px solid var(--line);color:#ff9bda;font:10px/1.55 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;pointer-events:none}
+@media(max-width:650px){#controller-debug{top:58px;right:10px;max-width:58vw;font-size:9px}}
