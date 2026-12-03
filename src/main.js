@@ -28,8 +28,36 @@ const sun = new THREE.DirectionalLight(0xfff0d2, 1.5);
 sun.position.set(30, 60, 20);
 scene.add(sun);
 
+// Grass block texture layout follows the asset suffix convention:
+ // 0 = top, 1 = all four sides, 2 = bottom.
+const textureLoader = new THREE.TextureLoader();
+function loadBlockTexture(fileName) {
+  const texture = textureLoader.load(
+    new URL(`../assets/草/${fileName}`, import.meta.url).href,
+    undefined,
+    undefined,
+    error => console.error(`Failed to load block texture: ${fileName}`, error)
+  );
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.magFilter = THREE.NearestFilter;
+  texture.minFilter = THREE.NearestMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  return texture;
+}
+const grassTopTexture = loadBlockTexture("サンドボックス用草のピクセルアート0.png");
+const grassSideTexture = loadBlockTexture("サンドボックス用草のピクセルアート1.png");
+const grassBottomTexture = loadBlockTexture("サンドボックス用草のピクセルアート2.png");
+
+// BoxGeometry material groups: +X, -X, +Y, -Y, +Z, -Z.
 const materials = {
-  grass: new THREE.MeshLambertMaterial({ color: 0x659b4c }),
+  grass: [
+    new THREE.MeshLambertMaterial({ map: grassSideTexture }),
+    new THREE.MeshLambertMaterial({ map: grassSideTexture }),
+    new THREE.MeshLambertMaterial({ map: grassTopTexture }),
+    new THREE.MeshLambertMaterial({ map: grassBottomTexture }),
+    new THREE.MeshLambertMaterial({ map: grassSideTexture }),
+    new THREE.MeshLambertMaterial({ map: grassSideTexture })
+  ],
   dirt: new THREE.MeshLambertMaterial({ color: 0x79563c }),
   stone: new THREE.MeshLambertMaterial({ color: 0x85858a }),
   wood: new THREE.MeshLambertMaterial({ color: 0x96683f })
