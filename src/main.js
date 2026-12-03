@@ -43,6 +43,17 @@ const moonBody = new THREE.Mesh(
 moonBody.renderOrder = 2;
 scene.add(moonBody);
 
+// Water is a visual surface, not a solid block, so players can enter it later
+// without the terrain collision system treating the surface as a wall.
+const SEA_LEVEL = 2;
+const RIVER_BED_LEVEL = 0;
+const riverWaterMaterial = new THREE.MeshBasicMaterial({
+  color: 0x329fca, transparent: true, opacity: 0.72,
+  depthWrite: false, side: THREE.DoubleSide
+});
+const waterGeometry = new THREE.PlaneGeometry(1, 1);
+waterGeometry.rotateX(-Math.PI / 2);
+
 // Grass block texture layout follows the asset suffix convention:
 // 0 = top, 1 = all four sides, 2 = bottom.
 const textureLoader = new THREE.TextureLoader();
@@ -75,13 +86,15 @@ const materials = {
   ],
   dirt: new THREE.MeshLambertMaterial({ color: 0x79563c }),
   stone: new THREE.MeshLambertMaterial({ color: 0x85858a }),
-  wood: new THREE.MeshLambertMaterial({ color: 0x96683f })
+  wood: new THREE.MeshLambertMaterial({ color: 0x96683f }),
+  sand: new THREE.MeshLambertMaterial({ color: 0xd8c17d })
 };
 const blockTypes = [
   { id: "grass", label: "草ブロック", color: "#659b4c" },
   { id: "dirt", label: "土", color: "#79563c" },
   { id: "stone", label: "石", color: "#85858a" },
-  { id: "wood", label: "木材", color: "#96683f" }
+  { id: "wood", label: "木材", color: "#96683f" },
+  { id: "sand", label: "砂", color: "#d8c17d" }
 ];
 let selected = 0;
 const blockMap = new Map();
@@ -96,8 +109,42 @@ const hash = (x,z) => {
   const n = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
   return n - Math.floor(n);
 };
-function terrainHeight(x,z) {
+function baseTerrainHeight(x,z) {
   return Math.floor(3 + Math.sin(x * .12) * 1.4 + Math.cos(z * .11) * 1.2 + Math.sin((x+z)*.055) * 1.7);
+}
+
+// A meandering river cuts a shallow channel through the procedural terrain.
+// The sea occupies the eastern side of the generated world, with an irregular coast.
+function riverCenterZ(x) {
+  return -18 + Math.sin(x * .025) * 12 + Math.sin(x * .071) * 3.5;
+}
+function riverDistance(x,z) {
+  return Math.abs(z - riverCenterZ(x));
+}
+function riverHalfWidth(x) {
+  return 2.0 + (Math.sin(x * .043) + 1) * 0.45;
+}
+function coastlineX(z) {
+  return 34 + Math.sin(z * .035) * 10 + Math.sin(z * .11) * 3;
+}
+function isSeaCell(x,z) {
+  return x > coastlineX(z);
+}
+function isRiverCell(x,z) {
+  return riverDistance(x,z) <= riverHalfWidth(x);
+}
+function terrainHeight(x,z) {
+  const height = baseTerrainHeight(x,z);
+  return isRiverCell(x,z) ? Math.min(height, RIVER_BED_LEVEL) : height;
+}
+function isWaterCell(x,z,height=terrainHeight(x,z)) {
+  return (isRiverCell(x,z) || isSeaCell(x,z)) && height < SEA_LEVEL;
+}
+function isSandShore(x,z,height) {
+  if (isSeaCell(x,z) && height < SEA_LEVEL) return true;
+  const riverEdge = riverDistance(x,z) - riverHalfWidth(x);
+  if (riverEdge >= 0 && riverEdge <= 2.5) return true;
+  return Math.abs(x - coastlineX(z)) <= 3.5;
 }
 function addBlock(x,y,z,type,generated=false) {
   const k = key(x,y,z);
@@ -111,7 +158,8 @@ function generateChunk(cx,cz) {
   for(let x=startX;x<startX+chunkSize;x++) for(let z=startZ;z<startZ+chunkSize;z++) {
     const h=terrainHeight(x,z);
     for(let y=-2;y<=h;y++) {
-      const type = y===h ? "grass" : y>=h-2 ? "dirt" : "stone";
+      const surfaceType = isSandShore(x,z,h) ? "sand" : "grass";
+      const type = y===h ? surfaceType : y>=h-2 ? "dirt" : "stone";
       addBlock(x,y,z,type,true);
     }
   }
@@ -121,7 +169,7 @@ function rebuildChunk(cx,cz) {
   const ck=chunkKey(cx,cz);
   const old=chunkMeshes.get(ck);
   if(old){ old.forEach(m=>scene.remove(m)); }
-  const groups={grass:[],dirt:[],stone:[],wood:[]};
+  const groups={grass:[],dirt:[],stone:[],wood:[],sand:[]};
   for(const b of blockMap.values()) {
     if(floorDiv(b.x)!==cx || floorDiv(b.z)!==cz) continue;
     groups[b.type].push(b);
@@ -136,6 +184,28 @@ function rebuildChunk(cx,cz) {
     mesh.userData.blocks=blocks;
     mesh.userData.chunk=ck;
     scene.add(mesh);meshes.push(mesh);
+  }
+
+  // One flat tile per water column keeps the river and sea inexpensive to render.
+  const waterTiles=[];
+  const startX=cx*chunkSize,startZ=cz*chunkSize;
+  for(let x=startX;x<startX+chunkSize;x++) for(let z=startZ;z<startZ+chunkSize;z++) {
+    const h=terrainHeight(x,z);
+    if(isWaterCell(x,z,h)) waterTiles.push({x,z});
+  }
+  if(waterTiles.length) {
+    const waterMesh=new THREE.InstancedMesh(waterGeometry,riverWaterMaterial,waterTiles.length);
+    const dummy=new THREE.Object3D();
+    waterTiles.forEach((tile,i)=>{
+      dummy.position.set(tile.x,SEA_LEVEL+0.53,tile.z);
+      dummy.updateMatrix();
+      waterMesh.setMatrixAt(i,dummy.matrix);
+    });
+    waterMesh.instanceMatrix.needsUpdate=true;
+    waterMesh.renderOrder=1;
+    waterMesh.frustumCulled=false;
+    scene.add(waterMesh);
+    meshes.push(waterMesh);
   }
   chunkMeshes.set(ck,meshes);
 }
