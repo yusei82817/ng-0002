@@ -21,14 +21,15 @@
       <div class="brand">BLOCK <span>BLANK</span> BLAND</div>
       <p>AN OPEN WORLD, BUILT BLOCK BY BLOCK.</p>
       <button id="start-button">WORLDに入る</button>
-      <small>WASD 移動 / Space ジャンプ / 左クリック 破壊 / 右クリック 設置 / 1〜4 選択</small>
+      <div id="controller-connect"><button id="connect-joycon" type="button">Joy-Conを接続（WebHID）</button><span id="controller-status" role="status">コントローラー未接続</span></div>
+      <small>WASD / 左スティック：移動　Space / A：ジャンプ　左クリック / B：破壊　右クリック / X：設置<br>マウス / 右スティック：視点操作　十字キー：ブロック選択</small>
     </div>
     <div id="hud" aria-hidden="true">
       <div class="topline"><span class="live-dot"></span> SURVIVAL <span id="clock">08:00</span></div>
       <div id="crosshair"><i></i><b></b></div>
       <div id="status"><span>HP</span><div class="meter"><i id="hp-meter"></i></div><span id="hp-value">100</span></div>
       <div id="hotbar"></div>
-      <div id="hint">WASD 移動　SPACE ジャンプ　ESC 一時停止</div>
+      <div id="hint">WASD 移動　SPACE ジャンプ　ESC 一時停止　/　Joy-Con：左スティック移動・右スティック視点</div>
     </div>
     <div id="message" role="status"></div>
   </main>
