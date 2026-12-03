@@ -12,3 +12,8 @@ button:hover{background:#ff35b83b}#start-screen small{margin-top:24px;color:#999
 #hint{position:absolute;right:22px;bottom:27px;color:#aaa;font-size:10px;background:#09090dcc;padding:9px 12px;border:1px solid var(--line)}
 #message{position:absolute;top:70px;left:50%;transform:translateX(-50%);color:#fff;background:#09090ddd;border:1px solid var(--pink);padding:8px 14px;font-size:11px;opacity:0;transition:opacity .2s}
 @media(max-width:650px){#hint{display:none}.topline{top:10px;left:10px}#status{left:10px;bottom:90px}.slot{width:43px;height:43px}}
+
+#controller-connect{display:flex;flex-direction:column;align-items:center;gap:9px;margin-top:18px;max-width:min(520px,92vw)}
+#connect-joycon{padding:10px 20px;font-size:11px;letter-spacing:.06em}
+#connect-joycon:disabled{opacity:.55;cursor:wait}
+#controller-status{color:#ff8bd4;font-size:11px;min-height:1.4em;line-height:1.4}
