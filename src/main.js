@@ -241,8 +241,22 @@ function buildHotbar(){
   });
 }
 buildHotbar();
-addEventListener("keydown",e=>{keys[e.code]=true;if(e.code==="Space"&&canJump){velocityY=7;canJump=false;}if(e.code.startsWith("Digit")){const n=Number(e.code.slice(5))-1;if(n>=0&&n<blockTypes.length){selected=n;buildHotbar();}}});
-addEventListener("keyup",e=>keys[e.code]=false);
+const movementCodes = new Set(["KeyW","KeyA","KeyS","KeyD"]);
+addEventListener("keydown",e=>{
+  if(movementCodes.has(e.code)) keys[e.code]=true;
+  if(e.code==="Space"){
+    e.preventDefault();
+    if(controls.isLocked&&canJump){velocityY=7;canJump=false;}
+  }
+  if(e.code.startsWith("Digit")){
+    const n=Number(e.code.slice(5))-1;
+    if(n>=0&&n<blockTypes.length){selected=n;buildHotbar();}
+  }
+});
+addEventListener("keyup",e=>{if(movementCodes.has(e.code))keys[e.code]=false;});
+function clearMovementKeys(){for(const code of movementCodes)keys[code]=false;}
+addEventListener("blur",clearMovementKeys);
+controls.addEventListener("unlock",clearMovementKeys);
 renderer.domElement.addEventListener("mousedown",e=>{if(!controls.isLocked)return;if(e.button===0)breakBlock();if(e.button===2)placeBlock();});
 addEventListener("contextmenu",e=>e.preventDefault());
 startButton.addEventListener("click",()=>controls.lock());
