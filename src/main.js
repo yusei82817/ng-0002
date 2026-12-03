@@ -8,6 +8,8 @@ const hud = document.querySelector("#hud");
 const hotbar = document.querySelector("#hotbar");
 const clockLabel = document.querySelector("#clock");
 const message = document.querySelector("#message");
+const connectJoyConButton = document.querySelector("#connect-joycon");
+const controllerStatus = document.querySelector("#controller-status");
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x91b9d8);
@@ -295,6 +297,8 @@ function movePlayer(dt) {
   const move=new THREE.Vector3();
   if(keys.KeyW)move.add(forward);if(keys.KeyS)move.sub(forward);
   if(keys.KeyD)move.add(right);if(keys.KeyA)move.sub(right);
+  move.addScaledVector(forward,-controllerInput.moveY);
+  move.addScaledVector(right,controllerInput.moveX);
   if(move.lengthSq())move.normalize().multiplyScalar(player.speed*dt);
   const nx=camera.position.x+move.x,nz=camera.position.z+move.z;
   if(!collidesAt(nx,camera.position.y,camera.position.z))camera.position.x=nx;
@@ -339,6 +343,129 @@ function buildHotbar(){
 }
 buildHotbar();
 const movementCodes = new Set(["KeyW","KeyA","KeyS","KeyD"]);
+const controllerInput = { moveX: 0, moveY: 0, lookX: 0, lookY: 0 };
+const previousGamepadButtons = new Map();
+let joyConModule = null;
+let joyConSetupTimer = null;
+
+function applyDeadzone(value, deadzone = 0.16) {
+  if (Math.abs(value) < deadzone) return 0;
+  return Math.sign(value) * (Math.abs(value) - deadzone) / (1 - deadzone);
+}
+
+function pressGamepadAction(gamepad, index, action) {
+  const pressed = Boolean(gamepad.buttons[index]?.pressed);
+  const key = `${gamepad.index}:${index}`;
+  const wasPressed = previousGamepadButtons.get(key) ?? false;
+  if (pressed && !wasPressed && controls.isLocked) action();
+  previousGamepadButtons.set(key, pressed);
+}
+
+function pollGamepads() {
+  const pads = Array.from(navigator.getGamepads?.() ?? []).filter(Boolean);
+  const leftJoyCon = pads.find(p => /Joy.?Con.*L|Left Joy.?Con/i.test(p.id));
+  const rightJoyCon = pads.find(p => /Joy.?Con.*R|Right Joy.?Con/i.test(p.id));
+  const standardPad = pads.find(p => p.mapping === "standard" && p.axes.length >= 4);
+  const leftPad = leftJoyCon ?? standardPad ?? pads.find(p => p.axes.length >= 2);
+  const rightPad = rightJoyCon ?? (standardPad && standardPad !== leftPad ? standardPad : null);
+
+  controllerInput.moveX = leftPad ? applyDeadzone(leftPad.axes[0] ?? 0) : 0;
+  controllerInput.moveY = leftPad ? applyDeadzone(leftPad.axes[1] ?? 0) : 0;
+
+  if (rightJoyCon) {
+    controllerInput.lookX = applyDeadzone(rightJoyCon.axes[0] ?? 0);
+    controllerInput.lookY = applyDeadzone(rightJoyCon.axes[1] ?? 0);
+  } else if (standardPad && standardPad === leftPad) {
+    controllerInput.lookX = applyDeadzone(standardPad.axes[2] ?? 0);
+    controllerInput.lookY = applyDeadzone(standardPad.axes[3] ?? 0);
+  } else {
+    controllerInput.lookX = 0;
+    controllerInput.lookY = 0;
+  }
+
+  for (const pad of pads) {
+    // Standard Gamepad layout: south = jump, east = break, west = place.
+    pressGamepadAction(pad, 0, () => { if (canJump) { velocityY = 7; canJump = false; } });
+    pressGamepadAction(pad, 1, breakBlock);
+    pressGamepadAction(pad, 2, placeBlock);
+    pressGamepadAction(pad, 12, () => { selected = (selected + blockTypes.length - 1) % blockTypes.length; buildHotbar(); });
+    pressGamepadAction(pad, 13, () => { selected = (selected + 1) % blockTypes.length; buildHotbar(); });
+  }
+
+  const hidCount = joyConModule?.connectedJoyCons?.size ?? 0;
+  if (controllerStatus && !hidCount) {
+    controllerStatus.textContent = pads.length
+      ? `ゲームパッド検出：${pads.length}台（HID未接続）`
+      : "コントローラー未接続";
+  }
+}
+
+function updateControllerLook(dt) {
+  if (!controls.isLocked) return;
+  camera.rotation.order = "YXZ";
+  camera.rotation.y -= controllerInput.lookX * 2.25 * dt;
+  camera.rotation.x -= controllerInput.lookY * 2.0 * dt;
+  camera.rotation.x = THREE.MathUtils.clamp(camera.rotation.x, -Math.PI / 2 + 0.02, Math.PI / 2 - 0.02);
+}
+
+async function connectJoyCons() {
+  if (!("hid" in navigator)) {
+    controllerStatus.textContent = "このブラウザではWebHIDを利用できません";
+    return;
+  }
+  connectJoyConButton.disabled = true;
+  controllerStatus.textContent = "Joy-Con接続画面を開いています…";
+  try {
+    if (!joyConModule) {
+      joyConModule = await import("https://esm.sh/joy-con-webhid@0.11.0");
+    }
+    await joyConModule.connectJoyCon();
+    attachJoyConListeners();
+    if (joyConSetupTimer) clearInterval(joyConSetupTimer);
+    joyConSetupTimer = setInterval(attachJoyConListeners, 1500);
+    const count = joyConModule.connectedJoyCons.size;
+    controllerStatus.textContent = count
+      ? `WebHID接続済み：Joy-Con ${count}台`
+      : "接続待機中。Joy-Conを選択してください";
+  } catch (error) {
+    console.error("Joy-Con WebHID connection failed:", error);
+    controllerStatus.textContent = error?.name === "NotFoundError"
+      ? "デバイスが選択されませんでした"
+      : `接続エラー：${error.message ?? "詳細不明"}`;
+  } finally {
+    connectJoyConButton.disabled = false;
+  }
+}
+
+async function attachJoyConListeners() {
+  if (!joyConModule) return;
+  for (const joyCon of joyConModule.connectedJoyCons.values()) {
+    if (joyCon.eventListenerAttached) continue;
+    try {
+      await joyCon.open();
+      await joyCon.enableStandardFullMode();
+      await joyCon.enableIMUMode();
+      joyCon.addEventListener("hidinput", () => {
+        const count = joyConModule.connectedJoyCons.size;
+        controllerStatus.textContent = `WebHID入力受信中：Joy-Con ${count}台（${joyCon.device.productName || "Joy-Con"}）`;
+      });
+      joyCon.eventListenerAttached = true;
+    } catch (error) {
+      console.error("Joy-Con initialization failed:", error);
+      controllerStatus.textContent = `Joy-Con初期化失敗：${error.message ?? "詳細不明"}`;
+    }
+  }
+}
+
+connectJoyConButton?.addEventListener("click", connectJoyCons);
+addEventListener("gamepadconnected", event => {
+  controllerStatus.textContent = `ゲームパッド検出：${event.gamepad.id}`;
+});
+addEventListener("gamepaddisconnected", () => {
+  controllerInput.moveX = controllerInput.moveY = 0;
+  controllerInput.lookX = controllerInput.lookY = 0;
+  controllerStatus.textContent = "コントローラーが切断されました";
+});
 addEventListener("keydown",e=>{
   if(movementCodes.has(e.code)) keys[e.code]=true;
   if(e.code==="Space"){
@@ -363,7 +490,8 @@ addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updat
 function animate(now) {
   requestAnimationFrame(animate);
   const dt=Math.min((now-lastTime)/1000,.05);lastTime=now;
-  if(controls.isLocked)movePlayer(dt);
+  pollGamepads();
+  if(controls.isLocked){updateControllerLook(dt);movePlayer(dt);}
   if(now-lastChunkUpdate>700){updateChunks();lastChunkUpdate=now;}
   updateDayCycle(now/1000);
   renderer.render(scene,camera);
