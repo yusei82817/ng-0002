@@ -24,12 +24,27 @@ const controls = new PointerLockControls(camera, renderer.domElement);
 
 const hemi = new THREE.HemisphereLight(0xddeeff, 0x596044, 1.2);
 scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xfff0d2, 1.5);
-sun.position.set(30, 60, 20);
-scene.add(sun);
+const sunLight = new THREE.DirectionalLight(0xfff0d2, 1.5);
+scene.add(sunLight);
+
+// Visible celestial bodies are kept relative to the player so they stay in the sky
+// without needing enormous world-space coordinates.
+const sunBody = new THREE.Mesh(
+  new THREE.SphereGeometry(3.2, 20, 16),
+  new THREE.MeshBasicMaterial({ color: 0xffe6a3, transparent: true, opacity: 1, depthWrite: false })
+);
+sunBody.renderOrder = 2;
+scene.add(sunBody);
+
+const moonBody = new THREE.Mesh(
+  new THREE.SphereGeometry(2.35, 18, 14),
+  new THREE.MeshBasicMaterial({ color: 0xdce6f5, transparent: true, opacity: 1, depthWrite: false })
+);
+moonBody.renderOrder = 2;
+scene.add(moonBody);
 
 // Grass block texture layout follows the asset suffix convention:
- // 0 = top, 1 = all four sides, 2 = bottom.
+// 0 = top, 1 = all four sides, 2 = bottom.
 const textureLoader = new THREE.TextureLoader();
 function loadBlockTexture(fileName) {
   const texture = textureLoader.load(
@@ -224,9 +239,20 @@ function updateDayCycle(time) {
   const day=(time%600)/600;
   const angle=day*Math.PI*2-Math.PI/2;
   const daylight=Math.max(0,Math.sin(angle));
-  sun.position.set(Math.cos(angle)*55,Math.sin(angle)*65,25);
-  sun.intensity=.12+daylight*1.55;
+  const sunDirection=new THREE.Vector3(Math.cos(angle),Math.sin(angle),0.38).normalize();
+  sunLight.position.copy(sunDirection).multiplyScalar(70);
+  sunLight.intensity=.12+daylight*1.55;
   hemi.intensity=.25+daylight*.95;
+
+  // The sun rises in the east and sets in the west; the moon follows the opposite arc.
+  const skyDistance=105;
+  sunBody.position.copy(camera.position).addScaledVector(sunDirection,skyDistance);
+  moonBody.position.copy(camera.position).addScaledVector(sunDirection,-skyDistance);
+  const sunVisibility=THREE.MathUtils.smoothstep(sunDirection.y,-0.12,0.08);
+  const moonVisibility=THREE.MathUtils.smoothstep(-sunDirection.y,-0.12,0.08);
+  sunBody.material.opacity=sunVisibility;
+  moonBody.material.opacity=moonVisibility;
+
   const night=new THREE.Color(0x080b1c),dayColor=new THREE.Color(0x91b9d8);
   const sky=night.clone().lerp(dayColor,Math.max(.08,daylight));
   scene.background.copy(sky);scene.fog.color.copy(sky);
