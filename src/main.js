@@ -195,11 +195,12 @@ function settleUnsupported() {
 
 const keys={};let velocityY=0,canJump=false,lastTime=performance.now(),lastChunkUpdate=0;
 const player={speed:5.2,height:1.7,radius:.28};
-camera.position.set(0,terrainHeight(0,0)+2.6,5);
+camera.position.set(0,terrainHeight(0,5)+player.height+0.65,5);
 function collidesAt(x,y,z) {
-  const minX=Math.floor(x-player.radius),maxX=Math.floor(x+player.radius);
-  const minZ=Math.floor(z-player.radius),maxZ=Math.floor(z+player.radius);
-  const minY=Math.floor(y-player.height),maxY=Math.floor(y-.15);
+  // Blocks are centered on integer coordinates, so shift world bounds by 0.5.
+  const minX=Math.floor(x-player.radius+0.5),maxX=Math.floor(x+player.radius+0.5);
+  const minZ=Math.floor(z-player.radius+0.5),maxZ=Math.floor(z+player.radius+0.5);
+  const minY=Math.floor(y-player.height+0.5),maxY=Math.floor(y-.15+0.5);
   for(let bx=minX;bx<=maxX;bx++)for(let bz=minZ;bz<=maxZ;bz++)for(let by=minY;by<=maxY;by++)if(blockMap.has(key(bx,by,bz)))return true;
   return false;
 }
@@ -217,7 +218,7 @@ function movePlayer(dt) {
   const nextY=camera.position.y+velocityY*dt;
   if(!collidesAt(camera.position.x,nextY,camera.position.z)){camera.position.y=nextY;canJump=false;}
   else {if(velocityY<0)canJump=true;velocityY=0;}
-  if(camera.position.y< -20){camera.position.set(0,terrainHeight(0,0)+4,5);velocityY=0;showMessage("リスポーン");}
+  if(camera.position.y< -20){camera.position.set(0,terrainHeight(0,5)+player.height+0.65,5);velocityY=0;showMessage("リスポーン");}
 }
 function updateDayCycle(time) {
   const day=(time%600)/600;
