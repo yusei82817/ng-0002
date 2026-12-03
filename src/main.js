@@ -10,6 +10,7 @@ const clockLabel = document.querySelector("#clock");
 const message = document.querySelector("#message");
 const connectJoyConButton = document.querySelector("#connect-joycon");
 const controllerStatus = document.querySelector("#controller-status");
+const controllerDebug = document.querySelector("#controller-debug");
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x91b9d8);
@@ -390,6 +391,16 @@ function pollGamepads() {
     pressGamepadAction(pad, 2, placeBlock);
     pressGamepadAction(pad, 12, () => { selected = (selected + blockTypes.length - 1) % blockTypes.length; buildHotbar(); });
     pressGamepadAction(pad, 13, () => { selected = (selected + 1) % blockTypes.length; buildHotbar(); });
+  }
+
+  if (controllerDebug) {
+    controllerDebug.textContent = pads.length
+      ? pads.map(p => {
+          const axes = p.axes.map(v => (Number(v) || 0).toFixed(2)).join(", ");
+          const buttons = p.buttons.map((b, i) => b.pressed ? i : null).filter(v => v !== null).join(", ");
+          return `${p.id.slice(0, 42)} | axes [${axes}] | pressed [${buttons || "-"}]`;
+        }).join("\\n")
+      : "Gamepad API：コントローラー未検出";
   }
 
   const hidCount = joyConModule?.connectedJoyCons?.size ?? 0;
