@@ -367,7 +367,7 @@ function pollGamepads() {
   const leftJoyCon = pads.find(p => /Joy.?Con.*L|Left Joy.?Con/i.test(p.id));
   const rightJoyCon = pads.find(p => /Joy.?Con.*R|Right Joy.?Con/i.test(p.id));
   const standardPad = pads.find(p => p.mapping === "standard" && p.axes.length >= 4);
-  const leftPad = leftJoyCon ?? standardPad ?? pads.find(p => p.axes.length >= 2);
+  const leftPad = leftJoyCon ?? (rightJoyCon ? null : standardPad ?? pads.find(p => p.axes.length >= 2));
   const rightPad = rightJoyCon ?? (standardPad && standardPad !== leftPad ? standardPad : null);
 
   controllerInput.moveX = leftPad ? applyDeadzone(leftPad.axes[0] ?? 0) : 0;
@@ -399,7 +399,7 @@ function pollGamepads() {
           const axes = p.axes.map(v => (Number(v) || 0).toFixed(2)).join(", ");
           const buttons = p.buttons.map((b, i) => b.pressed ? i : null).filter(v => v !== null).join(", ");
           return `${p.id.slice(0, 42)} | axes [${axes}] | pressed [${buttons || "-"}]`;
-        }).join("\\n")
+        }).join("\n")
       : "Gamepad API：コントローラー未検出";
   }
 
