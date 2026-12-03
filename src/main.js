@@ -1,0 +1,232 @@
+import * as THREE from "three";
+import { PointerLockControls } from "three/addons/controls/PointerLockControls.js";
+
+const game = document.querySelector("#game");
+const startScreen = document.querySelector("#start-screen");
+const startButton = document.querySelector("#start-button");
+const hud = document.querySelector("#hud");
+const hotbar = document.querySelector("#hotbar");
+const clockLabel = document.querySelector("#clock");
+const message = document.querySelector("#message");
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x91b9d8);
+scene.fog = new THREE.Fog(0x91b9d8, 28, 92);
+const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 180);
+camera.position.set(0, 5, 7);
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = false;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+game.prepend(renderer.domElement);
+const controls = new PointerLockControls(camera, renderer.domElement);
+
+const hemi = new THREE.HemisphereLight(0xddeeff, 0x596044, 1.2);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff0d2, 1.5);
+sun.position.set(30, 60, 20);
+scene.add(sun);
+
+const materials = {
+  grass: new THREE.MeshLambertMaterial({ color: 0x659b4c }),
+  dirt: new THREE.MeshLambertMaterial({ color: 0x79563c }),
+  stone: new THREE.MeshLambertMaterial({ color: 0x85858a }),
+  wood: new THREE.MeshLambertMaterial({ color: 0x96683f })
+};
+const blockTypes = [
+  { id: "grass", label: "草ブロック", color: "#659b4c" },
+  { id: "dirt", label: "土", color: "#79563c" },
+  { id: "stone", label: "石", color: "#85858a" },
+  { id: "wood", label: "木材", color: "#96683f" }
+];
+let selected = 0;
+const blockMap = new Map();
+const chunkMeshes = new Map();
+const chunkSize = 16;
+const renderRadius = 1;
+const cube = new THREE.BoxGeometry(1, 1, 1);
+const key = (x,y,z) => `${x},${y},${z}`;
+const chunkKey = (x,z) => `${x},${z}`;
+const floorDiv = n => Math.floor(n / chunkSize);
+const hash = (x,z) => {
+  const n = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
+  return n - Math.floor(n);
+};
+function terrainHeight(x,z) {
+  return Math.floor(3 + Math.sin(x * .12) * 1.4 + Math.cos(z * .11) * 1.2 + Math.sin((x+z)*.055) * 1.7);
+}
+function addBlock(x,y,z,type,generated=false) {
+  const k = key(x,y,z);
+  if (blockMap.has(k)) return;
+  blockMap.set(k,{x,y,z,type,generated});
+}
+function generateChunk(cx,cz) {
+  const ck = chunkKey(cx,cz);
+  if (chunkMeshes.has(ck)) return;
+  const startX = cx * chunkSize, startZ = cz * chunkSize;
+  for(let x=startX;x<startX+chunkSize;x++) for(let z=startZ;z<startZ+chunkSize;z++) {
+    const h=terrainHeight(x,z);
+    for(let y=-2;y<=h;y++) {
+      const type = y===h ? "grass" : y>=h-2 ? "dirt" : "stone";
+      addBlock(x,y,z,type,true);
+    }
+  }
+  rebuildChunk(cx,cz);
+}
+function rebuildChunk(cx,cz) {
+  const ck=chunkKey(cx,cz);
+  const old=chunkMeshes.get(ck);
+  if(old){ old.forEach(m=>scene.remove(m)); }
+  const groups={grass:[],dirt:[],stone:[],wood:[]};
+  for(const b of blockMap.values()) {
+    if(floorDiv(b.x)!==cx || floorDiv(b.z)!==cz) continue;
+    groups[b.type].push(b);
+  }
+  const meshes=[];
+  for(const [type,blocks] of Object.entries(groups)) {
+    if(!blocks.length) continue;
+    const mesh=new THREE.InstancedMesh(cube,materials[type],blocks.length);
+    const dummy=new THREE.Object3D();
+    blocks.forEach((b,i)=>{dummy.position.set(b.x,b.y,b.z);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});
+    mesh.instanceMatrix.needsUpdate=true;
+    mesh.userData.blocks=blocks;
+    mesh.userData.chunk=ck;
+    scene.add(mesh);meshes.push(mesh);
+  }
+  chunkMeshes.set(ck,meshes);
+}
+function updateChunks() {
+  const px=floorDiv(Math.floor(camera.position.x)), pz=floorDiv(Math.floor(camera.position.z));
+  for(let x=px-renderRadius;x<=px+renderRadius;x++) for(let z=pz-renderRadius;z<=pz+renderRadius;z++) generateChunk(x,z);
+  for(const [ck,meshes] of chunkMeshes) {
+    const [x,z]=ck.split(",").map(Number);
+    if(Math.abs(x-px)>renderRadius+1 || Math.abs(z-pz)>renderRadius+1) {
+      meshes.forEach(m=>scene.remove(m));chunkMeshes.delete(ck);
+      for(const [k,b] of blockMap) if(floorDiv(b.x)===x&&floorDiv(b.z)===z&&b.generated) blockMap.delete(k);
+    }
+  }
+}
+updateChunks();
+
+const raycaster=new THREE.Raycaster();
+raycaster.far=6;
+function getHit() {
+  raycaster.setFromCamera(new THREE.Vector2(0,0),camera);
+  const meshes=[...chunkMeshes.values()].flat();
+  const hits=raycaster.intersectObjects(meshes,false);
+  if(!hits.length)return null;
+  const hit=hits[0], block=hit.object.userData.blocks?.[hit.instanceId];
+  return block?{block,normal:hit.face.normal.clone()}:null;
+}
+function showMessage(text) {
+  message.textContent=text;message.style.opacity="1";
+  clearTimeout(showMessage.timer);showMessage.timer=setTimeout(()=>message.style.opacity="0",1200);
+}
+function refreshBlockChunk(x,z) { rebuildChunk(floorDiv(x),floorDiv(z)); }
+function isGroundedAt(x,z,y) {
+  return blockMap.has(key(Math.round(x),Math.floor(y-.08),Math.round(z)));
+}
+function breakBlock() {
+  const hit=getHit();if(!hit)return;
+  const b=hit.block;
+  if(b.y<=-2){showMessage("このブロックは破壊できません");return;}
+  blockMap.delete(key(b.x,b.y,b.z));refreshBlockChunk(b.x,b.z);
+  settleUnsupported();
+}
+function placeBlock() {
+  const hit=getHit();if(!hit)return;
+  const b=hit.block,n=hit.normal;
+  const x=b.x+Math.round(n.x),y=b.y+Math.round(n.y),z=b.z+Math.round(n.z);
+  const p=camera.position;
+  if(Math.abs(x-p.x)<.8&&Math.abs(z-p.z)<.8&&y>p.y-1.8&&y<p.y+.3){showMessage("自分の位置には設置できません");return;}
+  const type=blockTypes[selected].id;
+  addBlock(x,y,z,type,false);refreshBlockChunk(x,z);
+}
+function settleUnsupported() {
+  // Prototype structural connectivity: any connected block cluster reaching the terrain is supported.
+  // Material strength and load distribution are intentionally deferred to a later physics milestone.
+  const visited=new Set(), supported=new Set(), queue=[];
+  for(const b of blockMap.values()) if(b.generated && b.y===terrainHeight(b.x,b.z)) {
+    const k=key(b.x,b.y,b.z);visited.add(k);supported.add(k);queue.push(b);
+  }
+  while(queue.length) {
+    const b=queue.shift();
+    for(const [dx,dy,dz] of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]) {
+      const k=key(b.x+dx,b.y+dy,b.z+dz), next=blockMap.get(k);
+      if(next&&!visited.has(k)){visited.add(k);supported.add(k);queue.push(next);}
+    }
+  }
+  const falling=[];
+  for(const [k,b] of blockMap) if(!b.generated&&!supported.has(k)){falling.push(b);blockMap.delete(k);}
+  const chunks=new Set();
+  for(const b of falling) chunks.add(chunkKey(floorDiv(b.x),floorDiv(b.z)));
+  for(const ck of chunks){const [x,z]=ck.split(",").map(Number);rebuildChunk(x,z);}
+  if(falling.length)showMessage(`${falling.length} blocks lost structural support`);
+}
+
+const keys={};let velocityY=0,canJump=false,lastTime=performance.now(),lastChunkUpdate=0;
+const player={speed:5.2,height:1.7,radius:.28};
+camera.position.set(0,terrainHeight(0,0)+2.6,5);
+function collidesAt(x,y,z) {
+  const minX=Math.floor(x-player.radius),maxX=Math.floor(x+player.radius);
+  const minZ=Math.floor(z-player.radius),maxZ=Math.floor(z+player.radius);
+  const minY=Math.floor(y-player.height),maxY=Math.floor(y-.15);
+  for(let bx=minX;bx<=maxX;bx++)for(let bz=minZ;bz<=maxZ;bz++)for(let by=minY;by<=maxY;by++)if(blockMap.has(key(bx,by,bz)))return true;
+  return false;
+}
+function movePlayer(dt) {
+  const forward=new THREE.Vector3();camera.getWorldDirection(forward);forward.y=0;forward.normalize();
+  const right=new THREE.Vector3().crossVectors(forward,new THREE.Vector3(0,1,0)).normalize();
+  const move=new THREE.Vector3();
+  if(keys.KeyW)move.add(forward);if(keys.KeyS)move.sub(forward);
+  if(keys.KeyD)move.add(right);if(keys.KeyA)move.sub(right);
+  if(move.lengthSq())move.normalize().multiplyScalar(player.speed*dt);
+  const nx=camera.position.x+move.x,nz=camera.position.z+move.z;
+  if(!collidesAt(nx,camera.position.y,camera.position.z))camera.position.x=nx;
+  if(!collidesAt(camera.position.x,camera.position.y,nz))camera.position.z=nz;
+  velocityY-=18*dt;
+  const nextY=camera.position.y+velocityY*dt;
+  if(!collidesAt(camera.position.x,nextY,camera.position.z)){camera.position.y=nextY;canJump=false;}
+  else {if(velocityY<0)canJump=true;velocityY=0;}
+  if(camera.position.y< -20){camera.position.set(0,terrainHeight(0,0)+4,5);velocityY=0;showMessage("リスポーン");}
+}
+function updateDayCycle(time) {
+  const day=(time%600)/600;
+  const angle=day*Math.PI*2-Math.PI/2;
+  const daylight=Math.max(0,Math.sin(angle));
+  sun.position.set(Math.cos(angle)*55,Math.sin(angle)*65,25);
+  sun.intensity=.12+daylight*1.55;
+  hemi.intensity=.25+daylight*.95;
+  const night=new THREE.Color(0x080b1c),dayColor=new THREE.Color(0x91b9d8);
+  const sky=night.clone().lerp(dayColor,Math.max(.08,daylight));
+  scene.background.copy(sky);scene.fog.color.copy(sky);
+  const hours=Math.floor(day*24),minutes=Math.floor((day*24-hours)*60);
+  clockLabel.textContent=`${String(hours).padStart(2,"0")}:${String(minutes).padStart(2,"0")}`;
+}
+function buildHotbar(){
+  hotbar.innerHTML="";
+  blockTypes.forEach((b,i)=>{
+    const slot=document.createElement("div");slot.className="slot"+(i===selected?" active":"");
+    slot.innerHTML=`<small>${i+1}</small><i class="swatch" style="background:${b.color}"></i><span>${b.label}</span>`;
+    hotbar.append(slot);
+  });
+}
+buildHotbar();
+addEventListener("keydown",e=>{keys[e.code]=true;if(e.code==="Space"&&canJump){velocityY=7;canJump=false;}if(e.code.startsWith("Digit")){const n=Number(e.code.slice(5))-1;if(n>=0&&n<blockTypes.length){selected=n;buildHotbar();}}});
+addEventListener("keyup",e=>keys[e.code]=false);
+renderer.domElement.addEventListener("mousedown",e=>{if(!controls.isLocked)return;if(e.button===0)breakBlock();if(e.button===2)placeBlock();});
+addEventListener("contextmenu",e=>e.preventDefault());
+startButton.addEventListener("click",()=>controls.lock());
+controls.addEventListener("lock",()=>{startScreen.style.display="none";hud.style.display="block";});
+controls.addEventListener("unlock",()=>{startScreen.style.display="flex";hud.style.display="none";});
+addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt=Math.min((now-lastTime)/1000,.05);lastTime=now;
+  if(controls.isLocked)movePlayer(dt);
+  if(now-lastChunkUpdate>700){updateChunks();lastChunkUpdate=now;}
+  updateDayCycle(now/1000);
+  renderer.render(scene,camera);
+}
+requestAnimationFrame(animate);
