@@ -11,6 +11,14 @@ const message = document.querySelector("#message");
 const connectJoyConButton = document.querySelector("#connect-joycon");
 const controllerStatus = document.querySelector("#controller-status");
 const controllerDebug = document.querySelector("#controller-debug");
+const pausePanel = document.querySelector("#pause-panel");
+const resumeButton = document.querySelector("#resume-button");
+const pauseConnectHidButton = document.querySelector("#pause-connect-hid");
+const pauseConnectBtButton = document.querySelector("#pause-connect-bt");
+const pauseControllerStatus = document.querySelector("#pause-controller-status");
+const pauseControllerDebug = document.querySelector("#pause-controller-debug");
+let worldStarted = false;
+let bluetoothDevice = null;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x91b9d8);
@@ -393,7 +401,7 @@ function pollGamepads() {
     pressGamepadAction(pad, 13, () => { selected = (selected + 1) % blockTypes.length; buildHotbar(); });
   }
 
-  if (controllerDebug) {
+  if (controllerDebug || pauseControllerDebug) {
     controllerDebug.textContent = pads.length
       ? pads.map(p => {
           const axes = p.axes.map(v => (Number(v) || 0).toFixed(2)).join(", ");
@@ -417,6 +425,36 @@ function updateControllerLook(dt) {
   camera.rotation.y -= controllerInput.lookX * 2.25 * dt;
   camera.rotation.x -= controllerInput.lookY * 2.0 * dt;
   camera.rotation.x = THREE.MathUtils.clamp(camera.rotation.x, -Math.PI / 2 + 0.02, Math.PI / 2 - 0.02);
+}
+
+async function connectBluetoothDevice() {
+  if (!("bluetooth" in navigator)) {
+    if (pauseControllerStatus) pauseControllerStatus.textContent = "このブラウザではWeb Bluetoothを利用できません";
+    return;
+  }
+  if (pauseConnectBtButton) pauseConnectBtButton.disabled = true;
+  if (pauseControllerStatus) pauseControllerStatus.textContent = "Bluetooth機器を検索しています…";
+  try {
+    bluetoothDevice = await navigator.bluetooth.requestDevice({
+      acceptAllDevices: true,
+      optionalServices: ["battery_service"]
+    });
+    bluetoothDevice.addEventListener("gattserverdisconnected", () => {
+      if (pauseControllerStatus) pauseControllerStatus.textContent = "Bluetooth機器が切断されました";
+    });
+    if (bluetoothDevice.gatt) {
+      await bluetoothDevice.gatt.connect();
+      pauseControllerStatus.textContent = `Bluetooth接続済み：${bluetoothDevice.name || "名称不明の機器"}（GATT）`;
+    } else {
+      pauseControllerStatus.textContent = `機器を選択：${bluetoothDevice.name || "名称不明"}（GATT非対応または未接続）`;
+    }
+  } catch (error) {
+    console.error("Bluetooth device selection failed:", error);
+    if (pauseControllerStatus) pauseControllerStatus.textContent =
+      error?.name === "NotFoundError" ? "機器が選択されませんでした" : `Bluetoothエラー：${error.message ?? "詳細不明"}`;
+  } finally {
+    if (pauseConnectBtButton) pauseConnectBtButton.disabled = false;
+  }
 }
 
 async function connectJoyCons() {
@@ -495,8 +533,11 @@ controls.addEventListener("unlock",clearMovementKeys);
 renderer.domElement.addEventListener("mousedown",e=>{if(!controls.isLocked)return;if(e.button===0)breakBlock();if(e.button===2)placeBlock();});
 addEventListener("contextmenu",e=>e.preventDefault());
 startButton.addEventListener("click",()=>controls.lock());
-controls.addEventListener("lock",()=>{startScreen.style.display="none";hud.style.display="block";});
-controls.addEventListener("unlock",()=>{startScreen.style.display="flex";hud.style.display="none";});
+controls.addEventListener("lock",()=>{worldStarted=true;startScreen.style.display="none";startScreen.classList.remove("is-paused");pausePanel.hidden=true;hud.style.display="block";});
+controls.addEventListener("unlock",()=>{startScreen.style.display="flex";hud.style.display="none";if(worldStarted){startScreen.classList.add("is-paused");pausePanel.hidden=false;}else{startScreen.classList.remove("is-paused");pausePanel.hidden=true;}});
+resumeButton?.addEventListener("click",()=>controls.lock());
+pauseConnectHidButton?.addEventListener("click",connectJoyCons);
+pauseConnectBtButton?.addEventListener("click",connectBluetoothDevice);
 addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 function animate(now) {
   requestAnimationFrame(animate);
