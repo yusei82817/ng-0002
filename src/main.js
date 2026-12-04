@@ -10,6 +10,8 @@ const hotbar = document.querySelector("#hotbar");
 const clockLabel = document.querySelector("#clock");
 const message = document.querySelector("#message");
 const connectJoyConButton = document.querySelector("#connect-joycon");
+const startConnectJoyCon2Left = document.querySelector("#start-connect-jc2-left");
+const startConnectJoyCon2Right = document.querySelector("#start-connect-jc2-right");
 const controllerStatus = document.querySelector("#controller-status");
 const controllerDebug = document.querySelector("#controller-debug");
 const pausePanel = document.querySelector("#pause-panel");
@@ -560,6 +562,8 @@ resumeButton?.addEventListener("click",()=>controls.lock());
 pauseConnectHidButton?.addEventListener("click",async()=>{await connectJoyCons();if(pauseControllerStatus)pauseControllerStatus.textContent=controllerStatus.textContent;});
 pauseConnectJoyCon2Left?.addEventListener("click",()=>connectJoyCon2Side("left"));
 pauseConnectJoyCon2Right?.addEventListener("click",()=>connectJoyCon2Side("right"));
+startConnectJoyCon2Left?.addEventListener("click",()=>connectJoyCon2Side("left"));
+startConnectJoyCon2Right?.addEventListener("click",()=>connectJoyCon2Side("right"));
 addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 function animate(now) {
   requestAnimationFrame(animate);
