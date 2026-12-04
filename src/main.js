@@ -425,11 +425,15 @@ function pollGamepads() {
   }
 
   const diagnostic = pads.length || jc2Count
-    ? [jc2Left?.connected ? `Joy-Con 2 (L) BLE | stick ${jc2Left.axes.x.toFixed(2)}, ${jc2Left.axes.y.toFixed(2)} | ${Object.keys(jc2Left.buttons).filter(k => jc2Left.buttons[k]).join(",") || "-"}` : "", jc2Right?.connected ? `Joy-Con 2 (R) BLE | stick ${jc2Right.axes.x.toFixed(2)}, ${jc2Right.axes.y.toFixed(2)} | ${Object.keys(jc2Right.buttons).filter(k => jc2Right.buttons[k]).join(",") || "-"}` : "", ...pads.map(p => {
-        const axes = p.axes.map(v => (Number(v) || 0).toFixed(2)).join(", ");
-        const buttons = p.buttons.map((b, i) => b.pressed ? i : null).filter(v => v !== null).join(", ");
-        return `${p.id.slice(0, 42)} | axes [${axes}] | pressed [${buttons || "-"}]`;
-      }).join("\\n")].filter(Boolean).join("\\n")
+    ? [
+        jc2Left?.connected ? `Joy-Con 2 (L) BLE | stick ${jc2Left.axes.x.toFixed(2)}, ${jc2Left.axes.y.toFixed(2)} | ${Object.keys(jc2Left.buttons).filter(k => jc2Left.buttons[k]).join(",") || "-"}` : "",
+        jc2Right?.connected ? `Joy-Con 2 (R) BLE | stick ${jc2Right.axes.x.toFixed(2)}, ${jc2Right.axes.y.toFixed(2)} | ${Object.keys(jc2Right.buttons).filter(k => jc2Right.buttons[k]).join(",") || "-"}` : "",
+        ...pads.map(p => {
+          const axes = p.axes.map(v => (Number(v) || 0).toFixed(2)).join(", ");
+          const buttons = p.buttons.map((b, i) => b.pressed ? i : null).filter(v => v !== null).join(", ");
+          return `${p.id.slice(0, 42)} | axes [${axes}] | pressed [${buttons || "-"}]`;
+        })
+      ].filter(Boolean).join("\\n")
     : "Gamepad API：コントローラー未検出";
   if (controllerDebug) controllerDebug.textContent = diagnostic;
   if (pauseControllerDebug) pauseControllerDebug.textContent = diagnostic;

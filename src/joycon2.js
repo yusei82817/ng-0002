@@ -2,7 +2,6 @@
 // Protocol details are based on community reverse-engineering and require real-device validation.
 const UUID = {
   service: "ab7de9be-89fe-49ad-828f-118f09df7fd0",
-  inputCommon: "ab7de9be-89fe-49ad-828f-118f09df7fd2",
   inputLeft: "cc1bbbb5-7354-4d32-a716-a81cb241a32a",
   inputRight: "d5a9e01e-2ffc-4cca-b20c-8b67142bf442",
   command: "649d4ac9-8eb7-4e6c-af44-1ea54fe5f005",
@@ -131,13 +130,9 @@ export async function connectJoyCon2(side, callbacks = {}) {
   const service = await server.getPrimaryService(UUID.service);
   const inputUuid = side === "left" ? UUID.inputLeft : UUID.inputRight;
   let inputCharacteristic;
-  try {
-    inputCharacteristic = await service.getCharacteristic(inputUuid);
-  } catch (error) {
-    // Some firmware/host combinations expose only the common report characteristic.
-    inputCharacteristic = await service.getCharacteristic(UUID.inputCommon);
-    callbacks.onStatus?.("個別入力Characteristicが見つからないため共通入力を試しています…");
-  }
+  // Use the side-specific native report. The common 0x05 report has a
+  // different packet layout and must not be decoded with this native parser.
+  const inputCharacteristic = await service.getCharacteristic(inputUuid);
 
   let commandCharacteristic = null;
   try {
