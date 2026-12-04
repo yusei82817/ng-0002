@@ -401,15 +401,15 @@ function pollGamepads() {
     pressGamepadAction(pad, 13, () => { selected = (selected + 1) % blockTypes.length; buildHotbar(); });
   }
 
-  if (controllerDebug || pauseControllerDebug) {
-    controllerDebug.textContent = pads.length
-      ? pads.map(p => {
-          const axes = p.axes.map(v => (Number(v) || 0).toFixed(2)).join(", ");
-          const buttons = p.buttons.map((b, i) => b.pressed ? i : null).filter(v => v !== null).join(", ");
-          return `${p.id.slice(0, 42)} | axes [${axes}] | pressed [${buttons || "-"}]`;
-        }).join("\n")
-      : "Gamepad API：コントローラー未検出";
-  }
+  const diagnostic = pads.length
+    ? pads.map(p => {
+        const axes = p.axes.map(v => (Number(v) || 0).toFixed(2)).join(", ");
+        const buttons = p.buttons.map((b, i) => b.pressed ? i : null).filter(v => v !== null).join(", ");
+        return `${p.id.slice(0, 42)} | axes [${axes}] | pressed [${buttons || "-"}]`;
+      }).join("\\n")
+    : "Gamepad API：コントローラー未検出";
+  if (controllerDebug) controllerDebug.textContent = diagnostic;
+  if (pauseControllerDebug) pauseControllerDebug.textContent = diagnostic;
 
   const hidCount = joyConModule?.connectedJoyCons?.size ?? 0;
   if (controllerStatus && !hidCount) {
