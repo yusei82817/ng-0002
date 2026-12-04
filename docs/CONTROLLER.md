@@ -45,7 +45,7 @@ The Gamepad API mapping can vary by browser, operating system, and controller mo
 
 ## Pause menu
 
-Press Escape while the pointer is locked to open the pause menu. It contains a resume action, a WebHID Joy-Con connection action, a generic Web Bluetooth GATT device picker, and live Gamepad API diagnostics. Bluetooth GATT selection is an optional device utility and does not provide Joy-Con gamepad input by itself. The Web Bluetooth action requests any selectable device and optionally requests the standard Battery Service; actual GATT service access depends on the selected device.
+Press Escape while the pointer is locked to open the pause menu. It contains a resume action, a WebHID connection action for original Joy-Con devices, separate left/right Joy-Con 2 BLE connection actions, and live controller diagnostics.
 
 
 ## Nintendo Switch 2 Joy-Con 2 (BLE)
@@ -59,9 +59,8 @@ Joy-Con 2 uses Nintendo's BLE GATT controller service rather than relying on the
 - Native left input notify: `cc1bbbb5-7354-4d32-a716-a81cb241a32a`
 - Native right input notify: `d5a9e01e-2ffc-4cca-b20c-8b67142bf442`
 - Command write: `649d4ac9-8eb7-4e6c-af44-1ea54fe5f005`
-- Common input notify fallback: `ab7de9be-89fe-49ad-828f-118f09df7fd2`
 
-The BLE module performs device discovery, GATT connection, input notification subscription, a documented best-effort startup command sequence, and native 63-byte side-report decoding. It maps the left stick to movement, the right stick to camera look, right A/B/X to jump/break/place, and left D-pad up/down to hotbar selection. The 12-bit stick values currently use an approximate neutral of 2048 with a software deadzone; factory calibration reading is not yet implemented.
+The BLE module performs device discovery, GATT connection, input notification subscription, a documented best-effort startup command sequence, and native 63-byte side-report decoding. It deliberately requires the side-specific native report characteristic; it does not misinterpret the different common-report format. It maps the left stick to movement, the right stick to camera look, right A/B/X to jump/break/place, and left D-pad up/down to hotbar selection. The 12-bit stick values currently use an approximate neutral of 2048 with a software deadzone; factory calibration reading is not yet implemented.
 
 The connection UI exposes separate L/R selection buttons so the two Joy-Cons can be connected independently. A disconnect clears the side's input state. Gamepad API and original Joy-Con WebHID support remain available as fallbacks.
 

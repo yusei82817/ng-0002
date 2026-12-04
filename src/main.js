@@ -424,6 +424,7 @@ function pollGamepads() {
     else joyCon2PreviousButtons.delete(name);
   }
 
+  const jc2Count = Number(Boolean(jc2Left?.connected)) + Number(Boolean(jc2Right?.connected));
   const diagnostic = pads.length || jc2Count
     ? [
         jc2Left?.connected ? `Joy-Con 2 (L) BLE | stick ${jc2Left.axes.x.toFixed(2)}, ${jc2Left.axes.y.toFixed(2)} | ${Object.keys(jc2Left.buttons).filter(k => jc2Left.buttons[k]).join(",") || "-"}` : "",
@@ -439,7 +440,6 @@ function pollGamepads() {
   if (pauseControllerDebug) pauseControllerDebug.textContent = diagnostic;
 
   const hidCount = joyConModule?.connectedJoyCons?.size ?? 0;
-  const jc2Count = Number(Boolean(jc2Left?.connected)) + Number(Boolean(jc2Right?.connected));
   if (controllerStatus && !hidCount && !jc2Count) {
     controllerStatus.textContent = pads.length
       ? `ゲームパッド検出：${pads.length}台（HID未接続）`
