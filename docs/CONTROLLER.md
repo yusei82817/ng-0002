@@ -41,3 +41,8 @@ The Gamepad API mapping can vary by browser, operating system, and controller mo
 - Nintendo Switch 2 Joy-Con 2 support is **not verified** by this implementation. They may still be usable if ChromeOS exposes them through the Gamepad API, but the WebHID driver path should not be assumed to work.
 - WebHID requires a supported browser and a secure context. Device access is permission-gated.
 - The game has not yet been tested with physical Joy-Con hardware. Button mapping and split-controller axis behavior remain subject to device testing.
+
+
+## Pause menu
+
+Press Escape while the pointer is locked to open the pause menu. It contains a resume action, a WebHID Joy-Con connection action, a generic Web Bluetooth GATT device picker, and live Gamepad API diagnostics. Bluetooth GATT selection is an optional device utility and does not provide Joy-Con gamepad input by itself. The Web Bluetooth action requests any selectable device and optionally requests the standard Battery Service; actual GATT service access depends on the selected device.
