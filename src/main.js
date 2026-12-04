@@ -536,7 +536,7 @@ startButton.addEventListener("click",()=>controls.lock());
 controls.addEventListener("lock",()=>{worldStarted=true;startScreen.style.display="none";startScreen.classList.remove("is-paused");pausePanel.hidden=true;hud.style.display="block";});
 controls.addEventListener("unlock",()=>{startScreen.style.display="flex";hud.style.display="none";if(worldStarted){startScreen.classList.add("is-paused");pausePanel.hidden=false;}else{startScreen.classList.remove("is-paused");pausePanel.hidden=true;}});
 resumeButton?.addEventListener("click",()=>controls.lock());
-pauseConnectHidButton?.addEventListener("click",connectJoyCons);
+pauseConnectHidButton?.addEventListener("click",async()=>{await connectJoyCons();if(pauseControllerStatus)pauseControllerStatus.textContent=controllerStatus.textContent;});
 pauseConnectBtButton?.addEventListener("click",connectBluetoothDevice);
 addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 function animate(now) {
