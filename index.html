@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#08080b">
+  <title>Block Blank Bland</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <main id="game">
+    <div id="start-screen">
+      <div class="brand">BLOCK <span>BLANK</span> BLAND</div>
+      <p>AN OPEN WORLD, BUILT BLOCK BY BLOCK.</p>
+      <button id="start-button">WORLDに入る</button>
+      <div id="controller-connect"><button id="connect-joycon" type="button">Joy-Conを接続（WebHID）</button><span id="controller-status" role="status">コントローラー未接続</span></div>
+      <section id="pause-panel" aria-label="ポーズメニュー" hidden>
+        <h2>PAUSED</h2>
+        <button id="resume-button" type="button">ゲームに戻る</button>
+        <h3>コントローラー設定</h3>
+        <div class="pause-actions">
+          <button id="pause-connect-hid" type="button">Joy-Conを接続（WebHID）</button>
+          <button id="pause-connect-jc2-left" type="button">Joy-Con 2 (L) を接続</button>
+          <button id="pause-connect-jc2-right" type="button">Joy-Con 2 (R) を接続</button>
+        </div>
+        <p id="pause-controller-status" role="status">接続状態を確認しています…</p>
+        <pre id="pause-controller-debug">Gamepad API：未検出</pre>
+        <p class="pause-note">Joy-Con 2はBluetooth LE / GATTで接続します。左右を別々に接続してください。従来Joy-ConはWebHID、その他のパッドはGamepad APIを使用します。</p>
+      </section>
+      <small>WASD / 左スティック：移動　Space / A：ジャンプ　左クリック / B：破壊　右クリック / X：設置<br>マウス / 右スティック：視点操作　十字キー：ブロック選択</small>
+    </div>
+    <div id="hud" aria-hidden="true">
+      <div class="topline"><span class="live-dot"></span> SURVIVAL <span id="clock">08:00</span></div>
+      <div id="crosshair"><i></i><b></b></div>
+      <div id="status"><span>HP</span><div class="meter"><i id="hp-meter"></i></div><span id="hp-value">100</span></div>
+      <div id="hotbar"></div>
+      <div id="hint">WASD / 左スティック 移動　SPACE / A ジャンプ　ESC 一時停止</div>
+      <div id="controller-debug" aria-live="polite">Gamepad API：コントローラー未検出</div>
+    </div>
+    <div id="message" role="status"></div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
