@@ -29,3 +29,5 @@ button:hover{background:#ff35b83b}#start-screen small{margin-top:24px;color:#999
 .pause-note{color:var(--muted);font-size:10px;line-height:1.6}
 #start-screen.is-paused .brand,#start-screen.is-paused>p,#start-screen.is-paused>#start-button,#start-screen.is-paused>#controller-connect,#start-screen.is-paused>small{display:none}
 #start-screen.is-paused{background:#050508c9;backdrop-filter:blur(8px)}
+
+#pause-panel button:disabled{opacity:.5;cursor:wait}

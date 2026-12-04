@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { PointerLockControls } from "three/addons/controls/PointerLockControls.js";
+import { connectJoyCon2, getJoyCon2State, disconnectJoyCon2 } from "./joycon2.js";
 
 const game = document.querySelector("#game");
 const startScreen = document.querySelector("#start-screen");
@@ -14,11 +15,11 @@ const controllerDebug = document.querySelector("#controller-debug");
 const pausePanel = document.querySelector("#pause-panel");
 const resumeButton = document.querySelector("#resume-button");
 const pauseConnectHidButton = document.querySelector("#pause-connect-hid");
-const pauseConnectBtButton = document.querySelector("#pause-connect-bt");
+const pauseConnectJoyCon2Left = document.querySelector("#pause-connect-jc2-left");
+const pauseConnectJoyCon2Right = document.querySelector("#pause-connect-jc2-right");
 const pauseControllerStatus = document.querySelector("#pause-controller-status");
 const pauseControllerDebug = document.querySelector("#pause-controller-debug");
 let worldStarted = false;
-let bluetoothDevice = null;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x91b9d8);
@@ -353,6 +354,7 @@ function buildHotbar(){
 buildHotbar();
 const movementCodes = new Set(["KeyW","KeyA","KeyS","KeyD"]);
 const controllerInput = { moveX: 0, moveY: 0, lookX: 0, lookY: 0 };
+const joyCon2PreviousButtons = new Set();
 const previousGamepadButtons = new Map();
 let joyConModule = null;
 let joyConSetupTimer = null;
@@ -378,10 +380,17 @@ function pollGamepads() {
   const leftPad = leftJoyCon ?? (rightJoyCon ? null : standardPad ?? pads.find(p => p.axes.length >= 2));
   const rightPad = rightJoyCon ?? (standardPad && standardPad !== leftPad ? standardPad : null);
 
-  controllerInput.moveX = leftPad ? applyDeadzone(leftPad.axes[0] ?? 0) : 0;
-  controllerInput.moveY = leftPad ? applyDeadzone(leftPad.axes[1] ?? 0) : 0;
+  const jc2Left = getJoyCon2State("left");
+  const jc2Right = getJoyCon2State("right");
+  controllerInput.moveX = jc2Left?.connected
+    ? applyDeadzone(jc2Left.axes.x) : leftPad ? applyDeadzone(leftPad.axes[0] ?? 0) : 0;
+  controllerInput.moveY = jc2Left?.connected
+    ? applyDeadzone(jc2Left.axes.y) : leftPad ? applyDeadzone(leftPad.axes[1] ?? 0) : 0;
 
-  if (rightJoyCon) {
+  if (jc2Right?.connected) {
+    controllerInput.lookX = applyDeadzone(jc2Right.axes.x);
+    controllerInput.lookY = applyDeadzone(jc2Right.axes.y);
+  } else if (rightJoyCon) {
     controllerInput.lookX = applyDeadzone(rightJoyCon.axes[0] ?? 0);
     controllerInput.lookY = applyDeadzone(rightJoyCon.axes[1] ?? 0);
   } else if (standardPad && standardPad === leftPad) {
@@ -401,18 +410,33 @@ function pollGamepads() {
     pressGamepadAction(pad, 13, () => { selected = (selected + 1) % blockTypes.length; buildHotbar(); });
   }
 
-  const diagnostic = pads.length
-    ? pads.map(p => {
+  // Joy-Con 2 BLE native button reports are merged into the same game actions.
+  const jc2Buttons = [
+    ["right:A", jc2Right?.buttons.a, () => { if (canJump) { velocityY = 7; canJump = false; } }],
+    ["right:B", jc2Right?.buttons.b, breakBlock],
+    ["right:X", jc2Right?.buttons.x, placeBlock],
+    ["left:Up", jc2Left?.buttons.up, () => { selected = (selected + blockTypes.length - 1) % blockTypes.length; buildHotbar(); }],
+    ["left:Down", jc2Left?.buttons.down, () => { selected = (selected + 1) % blockTypes.length; buildHotbar(); }]
+  ];
+  for (const [name, pressed, action] of jc2Buttons) {
+    if (pressed && !joyCon2PreviousButtons.has(name) && controls.isLocked) action();
+    if (pressed) joyCon2PreviousButtons.add(name);
+    else joyCon2PreviousButtons.delete(name);
+  }
+
+  const diagnostic = pads.length || jc2Count
+    ? [jc2Left?.connected ? `Joy-Con 2 (L) BLE | stick ${jc2Left.axes.x.toFixed(2)}, ${jc2Left.axes.y.toFixed(2)} | ${Object.keys(jc2Left.buttons).filter(k => jc2Left.buttons[k]).join(",") || "-"}` : "", jc2Right?.connected ? `Joy-Con 2 (R) BLE | stick ${jc2Right.axes.x.toFixed(2)}, ${jc2Right.axes.y.toFixed(2)} | ${Object.keys(jc2Right.buttons).filter(k => jc2Right.buttons[k]).join(",") || "-"}` : "", ...pads.map(p => {
         const axes = p.axes.map(v => (Number(v) || 0).toFixed(2)).join(", ");
         const buttons = p.buttons.map((b, i) => b.pressed ? i : null).filter(v => v !== null).join(", ");
         return `${p.id.slice(0, 42)} | axes [${axes}] | pressed [${buttons || "-"}]`;
-      }).join("\\n")
+      }).join("\\n")].filter(Boolean).join("\\n")
     : "Gamepad API：コントローラー未検出";
   if (controllerDebug) controllerDebug.textContent = diagnostic;
   if (pauseControllerDebug) pauseControllerDebug.textContent = diagnostic;
 
   const hidCount = joyConModule?.connectedJoyCons?.size ?? 0;
-  if (controllerStatus && !hidCount) {
+  const jc2Count = Number(Boolean(jc2Left?.connected)) + Number(Boolean(jc2Right?.connected));
+  if (controllerStatus && !hidCount && !jc2Count) {
     controllerStatus.textContent = pads.length
       ? `ゲームパッド検出：${pads.length}台（HID未接続）`
       : "コントローラー未接続";
@@ -427,33 +451,26 @@ function updateControllerLook(dt) {
   camera.rotation.x = THREE.MathUtils.clamp(camera.rotation.x, -Math.PI / 2 + 0.02, Math.PI / 2 - 0.02);
 }
 
-async function connectBluetoothDevice() {
-  if (!("bluetooth" in navigator)) {
-    if (pauseControllerStatus) pauseControllerStatus.textContent = "このブラウザではWeb Bluetoothを利用できません";
-    return;
-  }
-  if (pauseConnectBtButton) pauseConnectBtButton.disabled = true;
-  if (pauseControllerStatus) pauseControllerStatus.textContent = "Bluetooth機器を検索しています…";
+function updateJoyCon2Status(text) {
+  if (pauseControllerStatus) pauseControllerStatus.textContent = text;
+  if (controllerStatus) controllerStatus.textContent = text;
+}
+
+async function connectJoyCon2Side(side) {
+  const button = side === "left" ? pauseConnectJoyCon2Left : pauseConnectJoyCon2Right;
+  if (button) button.disabled = true;
+  updateJoyCon2Status(`Joy-Con 2 (${side === "left" ? "L" : "R"}) を検索しています…`);
   try {
-    bluetoothDevice = await navigator.bluetooth.requestDevice({
-      acceptAllDevices: true,
-      optionalServices: ["battery_service"]
+    await connectJoyCon2(side, {
+      onStatus: updateJoyCon2Status,
+      onInput: () => {}
     });
-    bluetoothDevice.addEventListener("gattserverdisconnected", () => {
-      if (pauseControllerStatus) pauseControllerStatus.textContent = "Bluetooth機器が切断されました";
-    });
-    if (bluetoothDevice.gatt) {
-      await bluetoothDevice.gatt.connect();
-      pauseControllerStatus.textContent = `Bluetooth接続済み：${bluetoothDevice.name || "名称不明の機器"}（GATT）`;
-    } else {
-      pauseControllerStatus.textContent = `機器を選択：${bluetoothDevice.name || "名称不明"}（GATT非対応または未接続）`;
-    }
+    updateJoyCon2Status(`Joy-Con 2 (${side === "left" ? "L" : "R"}) 接続・入力受信中`);
   } catch (error) {
-    console.error("Bluetooth device selection failed:", error);
-    if (pauseControllerStatus) pauseControllerStatus.textContent =
-      error?.name === "NotFoundError" ? "機器が選択されませんでした" : `Bluetoothエラー：${error.message ?? "詳細不明"}`;
+    console.error("Joy-Con 2 BLE connection failed:", error);
+    updateJoyCon2Status(`Joy-Con 2 接続エラー：${error.message ?? "詳細不明"}`);
   } finally {
-    if (pauseConnectBtButton) pauseConnectBtButton.disabled = false;
+    if (button) button.disabled = false;
   }
 }
 
@@ -537,7 +554,8 @@ controls.addEventListener("lock",()=>{worldStarted=true;startScreen.style.displa
 controls.addEventListener("unlock",()=>{startScreen.style.display="flex";hud.style.display="none";if(worldStarted){startScreen.classList.add("is-paused");pausePanel.hidden=false;}else{startScreen.classList.remove("is-paused");pausePanel.hidden=true;}});
 resumeButton?.addEventListener("click",()=>controls.lock());
 pauseConnectHidButton?.addEventListener("click",async()=>{await connectJoyCons();if(pauseControllerStatus)pauseControllerStatus.textContent=controllerStatus.textContent;});
-pauseConnectBtButton?.addEventListener("click",connectBluetoothDevice);
+pauseConnectJoyCon2Left?.addEventListener("click",()=>connectJoyCon2Side("left"));
+pauseConnectJoyCon2Right?.addEventListener("click",()=>connectJoyCon2Side("right"));
 addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 function animate(now) {
   requestAnimationFrame(animate);

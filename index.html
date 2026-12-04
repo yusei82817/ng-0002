@@ -28,11 +28,12 @@
         <h3>コントローラー設定</h3>
         <div class="pause-actions">
           <button id="pause-connect-hid" type="button">Joy-Conを接続（WebHID）</button>
-          <button id="pause-connect-bt" type="button">Bluetooth機器を検索</button>
+          <button id="pause-connect-jc2-left" type="button">Joy-Con 2 (L) を接続</button>
+          <button id="pause-connect-jc2-right" type="button">Joy-Con 2 (R) を接続</button>
         </div>
         <p id="pause-controller-status" role="status">接続状態を確認しています…</p>
         <pre id="pause-controller-debug">Gamepad API：未検出</pre>
-        <p class="pause-note">Bluetooth検索はGATT対応機器向けです。Joy-Conのゲーム入力にはGamepad API / WebHIDを使用します。</p>
+        <p class="pause-note">Joy-Con 2はBluetooth LE / GATTで接続します。左右を別々に接続してください。従来Joy-ConはWebHID、その他のパッドはGamepad APIを使用します。</p>
       </section>
       <small>WASD / 左スティック：移動　Space / A：ジャンプ　左クリック / B：破壊　右クリック / X：設置<br>マウス / 右スティック：視点操作　十字キー：ブロック選択</small>
     </div>
