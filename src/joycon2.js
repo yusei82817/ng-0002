@@ -72,7 +72,9 @@ function buildCommand(command, subcommand, payload = []) {
 
 async function writeCommand(characteristic, command, subcommand, payload = []) {
   if (!characteristic) return;
-  await characteristic.writeValueWithoutResponse(buildCommand(command, subcommand, payload));
+  const bytes = buildCommand(command, subcommand, payload);
+  if (characteristic.writeValueWithoutResponse) await characteristic.writeValueWithoutResponse(bytes);
+  else await characteristic.writeValue(bytes);
   await delay(12);
 }
 
@@ -105,7 +107,7 @@ export function getJoyCon2State(side) {
 
 export async function connectJoyCon2(side, callbacks = {}) {
   if (side !== "left" && side !== "right") throw new TypeError("side must be 'left' or 'right'");
-  if (!("bluetooth" in navigator)) throw new Error("このブラウザはWeb Bluetooth APIに対応していません");
+  if (!("bluetooth" in navigator) || !navigator.bluetooth?.requestDevice) throw new Error("このブラウザはWeb Bluetooth APIに対応していません");
   if (!window.isSecureContext) throw new Error("Web BluetoothにはHTTPSなどのセキュアコンテキストが必要です");
 
   if (sessions[side]?.device?.gatt?.connected) {
@@ -126,13 +128,30 @@ export async function connectJoyCon2(side, callbacks = {}) {
   });
 
   callbacks.onStatus?.(`Joy-Con 2 (${side === "left" ? "L" : "R"}) にGATT接続中…`);
-  const server = await device.gatt.connect();
-  const service = await server.getPrimaryService(UUID.service);
+  if (!device.gatt) throw new Error("このデバイスはGATT接続を提供していません");
+  let server;
+  try {
+    server = await device.gatt.connect();
+  } catch (error) {
+    throw new Error(`GATT接続に失敗しました: ${error.message ?? error}`);
+  }
+  let service;
+  try {
+    service = await server.getPrimaryService(UUID.service);
+  } catch (error) {
+    device.gatt.disconnect();
+    throw new Error(`Joy-Con 2サービスを取得できません: ${error.message ?? error}`);
+  }
   const inputUuid = side === "left" ? UUID.inputLeft : UUID.inputRight;
-  let inputCharacteristic;
   // Use the side-specific native report. The common 0x05 report has a
   // different packet layout and must not be decoded with this native parser.
-  const inputCharacteristic = await service.getCharacteristic(inputUuid);
+  let inputCharacteristic;
+  try {
+    inputCharacteristic = await service.getCharacteristic(inputUuid);
+  } catch (error) {
+    device.gatt.disconnect();
+    throw new Error(`入力Characteristicを取得できません: ${error.message ?? error}`);
+  }
 
   let commandCharacteristic = null;
   try {
@@ -165,7 +184,13 @@ export async function connectJoyCon2(side, callbacks = {}) {
     callbacks.onStatus?.(`Joy-Con 2 (${side === "left" ? "L" : "R"}) 入力受信中 · ${state.reports} reports · battery field ${state.batteryLevel}`);
   };
   inputCharacteristic.addEventListener("characteristicvaluechanged", onNotification);
-  await inputCharacteristic.startNotifications();
+  try {
+    await inputCharacteristic.startNotifications();
+  } catch (error) {
+    device.gatt.disconnect();
+    sessions[side] = null;
+    throw new Error(`入力通知を開始できません: ${error.message ?? error}`);
+  }
 
   device.addEventListener("gattserverdisconnected", () => {
     state.connected = false;

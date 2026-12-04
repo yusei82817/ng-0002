@@ -31,3 +31,6 @@ button:hover{background:#ff35b83b}#start-screen small{margin-top:24px;color:#999
 #start-screen.is-paused{background:#050508c9;backdrop-filter:blur(8px)}
 
 #pause-panel button:disabled{opacity:.5;cursor:wait}
+
+#controller-connect button{max-width:min(340px,90vw);width:100%;padding:10px 16px;font-size:10px;letter-spacing:.05em}
+.pause-actions button{white-space:normal}

@@ -19,6 +19,8 @@ const resumeButton = document.querySelector("#resume-button");
 const pauseConnectHidButton = document.querySelector("#pause-connect-hid");
 const pauseConnectJoyCon2Left = document.querySelector("#pause-connect-jc2-left");
 const pauseConnectJoyCon2Right = document.querySelector("#pause-connect-jc2-right");
+const pauseDisconnectJoyCon2Left = document.querySelector("#pause-disconnect-jc2-left");
+const pauseDisconnectJoyCon2Right = document.querySelector("#pause-disconnect-jc2-right");
 const pauseControllerStatus = document.querySelector("#pause-controller-status");
 const pauseControllerDebug = document.querySelector("#pause-controller-debug");
 let worldStarted = false;
@@ -463,8 +465,10 @@ function updateJoyCon2Status(text) {
 }
 
 async function connectJoyCon2Side(side) {
-  const button = side === "left" ? pauseConnectJoyCon2Left : pauseConnectJoyCon2Right;
-  if (button) button.disabled = true;
+  const buttons = side === "left"
+    ? [pauseConnectJoyCon2Left, startConnectJoyCon2Left]
+    : [pauseConnectJoyCon2Right, startConnectJoyCon2Right];
+  buttons.forEach(button => { if (button) button.disabled = true; });
   updateJoyCon2Status(`Joy-Con 2 (${side === "left" ? "L" : "R"}) を検索しています…`);
   try {
     await connectJoyCon2(side, {
@@ -474,10 +478,21 @@ async function connectJoyCon2Side(side) {
     updateJoyCon2Status(`Joy-Con 2 (${side === "left" ? "L" : "R"}) 接続・入力受信中`);
   } catch (error) {
     console.error("Joy-Con 2 BLE connection failed:", error);
-    updateJoyCon2Status(`Joy-Con 2 接続エラー：${error.message ?? "詳細不明"}`);
+    const reason = error?.name === "NotFoundError"
+      ? "デバイスが選択されませんでした"
+      : error?.name === "SecurityError"
+        ? "Bluetooth権限がありません。サイトの権限設定を確認してください"
+        : (error?.message ?? "詳細不明");
+    updateJoyCon2Status(`Joy-Con 2 接続エラー：${reason}`);
   } finally {
-    if (button) button.disabled = false;
+    buttons.forEach(button => { if (button) button.disabled = false; });
   }
+}
+
+async function disconnectJoyCon2Side(side) {
+  await disconnectJoyCon2(side);
+  joyCon2PreviousButtons.clear();
+  updateJoyCon2Status(`Joy-Con 2 (${side === "left" ? "L" : "R"}) を切断しました`);
 }
 
 async function connectJoyCons() {
@@ -562,6 +577,8 @@ resumeButton?.addEventListener("click",()=>controls.lock());
 pauseConnectHidButton?.addEventListener("click",async()=>{await connectJoyCons();if(pauseControllerStatus)pauseControllerStatus.textContent=controllerStatus.textContent;});
 pauseConnectJoyCon2Left?.addEventListener("click",()=>connectJoyCon2Side("left"));
 pauseConnectJoyCon2Right?.addEventListener("click",()=>connectJoyCon2Side("right"));
+pauseDisconnectJoyCon2Left?.addEventListener("click",()=>disconnectJoyCon2Side("left"));
+pauseDisconnectJoyCon2Right?.addEventListener("click",()=>disconnectJoyCon2Side("right"));
 startConnectJoyCon2Left?.addEventListener("click",()=>connectJoyCon2Side("left"));
 startConnectJoyCon2Right?.addEventListener("click",()=>connectJoyCon2Side("right"));
 addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});

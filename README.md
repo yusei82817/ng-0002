@@ -76,3 +76,17 @@ Minecraftと同様に、朝・昼・夕方・夜が連続的に移り変わる�
 ---
 
 この文書は企画初期の仕様メモであり、未決定事項は実装前に確定する。
+
+
+## GitHub Pagesで公開する
+
+このリポジトリはビルド工程を必要としない静的サイトです。GitHub Actionsで `main` ブランチをPagesへ自動デプロイします。
+
+1. GitHubリポジトリの **Settings → Pages** を開く。
+2. **Build and deployment → Source** を **GitHub Actions** に設定する。
+3. `main` ブランチへ変更をpushする。
+4. **Actions** タブで `Deploy GitHub Pages` が成功したら、PagesのURLを開く。
+
+Three.jsはCDNから読み込むため、初回表示にはインターネット接続が必要です。Joy-Con 2のWeb BluetoothはHTTPSと対応ブラウザが必要で、デバイス選択は接続ボタンを押したユーザー操作から行います。ブラウザ・OS・コントローラーの組み合わせによって利用できない場合があります。
+
+GitHub PagesのプロジェクトサイトURLは通常 `https://<owner>.github.io/<repository>/` です。アセット・モジュール参照は相対パスを使用しています。

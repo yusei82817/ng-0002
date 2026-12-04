@@ -1,0 +1,11 @@
+{
+  "name": "Block Blank Bland",
+  "short_name": "BBB",
+  "description": "A first-person 3D block survival sandbox.",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#08080b",
+  "theme_color": "#08080b"
+}

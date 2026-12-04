@@ -65,3 +65,10 @@ The BLE module performs device discovery, GATT connection, input notification su
 The connection UI exposes separate L/R selection buttons so the two Joy-Cons can be connected independently. A disconnect clears the side's input state. Gamepad API and original Joy-Con WebHID support remain available as fallbacks.
 
 **Compatibility status:** this is an experimental browser implementation. ChromeOS/Web Bluetooth support, service discovery behavior, initialization timing, and physical controller input must be tested on the actual Chromebook and Joy-Con 2 hardware. The protocol notes are community reverse-engineering, not an official Nintendo specification. HD Rumble, optical mouse, IMU motion controls, calibration flash reads, and reconnect automation are not yet implemented.
+
+
+## GitHub Pages deployment
+
+The repository includes a GitHub Actions workflow at `.github/workflows/pages.yml`. Set **Settings → Pages → Build and deployment → Source** to **GitHub Actions** once. The workflow publishes the repository root as a static site; no Node.js build step is required.
+
+The site uses relative paths so it can run under the project subpath on GitHub Pages. Web Bluetooth still requires a secure context, a compatible Chromium browser, and a user gesture for the device chooser. GitHub Pages provides HTTPS, but it cannot make an unsupported browser or controller protocol compatible.
