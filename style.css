@@ -20,3 +20,12 @@ button:hover{background:#ff35b83b}#start-screen small{margin-top:24px;color:#999
 
 #controller-debug{position:absolute;top:22px;right:22px;max-width:min(42vw,420px);padding:9px 11px;background:#09090dcc;border:1px solid var(--line);color:#ff9bda;font:10px/1.55 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;pointer-events:none}
 @media(max-width:650px){#controller-debug{top:58px;right:10px;max-width:58vw;font-size:9px}}
+
+/* Pause and controller settings */
+#pause-panel{width:min(560px,94vw);margin-top:26px;padding:22px;background:#0b0b10eF;border:1px solid var(--pink);box-shadow:0 0 30px #ff35b822;text-align:left}
+#pause-panel[hidden]{display:none}#pause-panel h2{margin:0 0 16px;color:var(--pink);letter-spacing:.2em;text-align:center}#pause-panel h3{margin:22px 0 12px;font-size:13px;letter-spacing:.12em;color:#fff}
+#resume-button{display:block;margin:0 auto;padding:11px 28px}.pause-actions{display:flex;flex-wrap:wrap;gap:10px}.pause-actions button{flex:1;min-width:190px;padding:11px 12px;font-size:10px;letter-spacing:.04em}
+#pause-controller-status{min-height:1.4em;color:#ff9bda;font-size:11px}#pause-controller-debug{max-height:110px;overflow:auto;padding:10px;background:#050507;border:1px solid var(--line);color:#c9c9d2;font:10px/1.5 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.pause-note{color:var(--muted);font-size:10px;line-height:1.6}
+#start-screen.is-paused .brand,#start-screen.is-paused>p,#start-screen.is-paused>#start-button,#start-screen.is-paused>#controller-connect,#start-screen.is-paused>small{display:none}
+#start-screen.is-paused{background:#050508c9;backdrop-filter:blur(8px)}
