@@ -22,6 +22,18 @@
       <p>AN OPEN WORLD, BUILT BLOCK BY BLOCK.</p>
       <button id="start-button">WORLDに入る</button>
       <div id="controller-connect"><button id="connect-joycon" type="button">Joy-Conを接続（WebHID）</button><span id="controller-status" role="status">コントローラー未接続</span></div>
+      <section id="pause-panel" aria-label="ポーズメニュー" hidden>
+        <h2>PAUSED</h2>
+        <button id="resume-button" type="button">ゲームに戻る</button>
+        <h3>コントローラー設定</h3>
+        <div class="pause-actions">
+          <button id="pause-connect-hid" type="button">Joy-Conを接続（WebHID）</button>
+          <button id="pause-connect-bt" type="button">Bluetooth機器を検索</button>
+        </div>
+        <p id="pause-controller-status" role="status">接続状態を確認しています…</p>
+        <pre id="pause-controller-debug">Gamepad API：未検出</pre>
+        <p class="pause-note">Bluetooth検索はGATT対応機器向けです。Joy-Conのゲーム入力にはGamepad API / WebHIDを使用します。</p>
+      </section>
       <small>WASD / 左スティック：移動　Space / A：ジャンプ　左クリック / B：破壊　右クリック / X：設置<br>マウス / 右スティック：視点操作　十字キー：ブロック選択</small>
     </div>
     <div id="hud" aria-hidden="true">
